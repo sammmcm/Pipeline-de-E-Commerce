@@ -1,11 +1,14 @@
-# Pipeline batch de e-commerce
+# E-Commerce Batch Pipeline
 
-> **Proyecto en desarrollo.** Por ahora está listo el entorno de base de
-> datos.
+> **Project in development.** For now the database environment is ready.
 
-## Objetivo
+## Goal
 
-Construir un pipeline de datos que simule una tienda en línea de electrónica en México que consista en generar archivos CSV diarios (de clientes, productos y ventas), limpiarlos y cargarlos a un data warehouse en PostgreSQL con modelo estrella, orquestado con Apache Airflow. El resultado final será una tabla agregada que responda preguntas de negocio como "ventas por región y mes".
+Build a data pipeline that simulates an online electronics store in Mexico which consists
+of generating daily CSV files (of customers, products and sales), cleaning and loading
+them to a data warehouse in PostgreSQL with a star schema, orchestrated with Apache
+Airflow. The final result will be an aggregated table that answers business questions like
+"sales by region and month".
 
 **Stack:**
 - Python
@@ -14,65 +17,68 @@ Construir un pipeline de datos que simule una tienda en línea de electrónica e
 - PostgreSQL 16
 - Docker
 
-## Estado del proyecto
+## Project Status
 
-- [x] PostgreSQL 16 en Docker Compose, con healthcheck y datos persistentes
-- [ ] Generador de datos con Faker
-- [ ] Esquema estrella (`fact_sales`, `dim_customer`, `dim_product`, `dim_date`)
-- [ ] Validación y limpieza de los CSV
-- [ ] Carga idempotente y transaccional
-- [ ] Tabla agregada de ventas por región y mes
-- [ ] Orquestación con Airflow
+- [x] PostgreSQL 16 in Docker Compose, with healthcheck and persistent data
+- [ ] Data generator with Faker
+- [ ] Star schema (`fact_sales`, `dim_customer`, `dim_product`, `dim_date`)
+- [ ] Validation and cleaning of the CSV
+- [ ] Idempotent and transactional load
+- [ ] Aggregated table of sales by region and month
+- [ ] Orchestration with Airflow
 
-## Requisitos
+## Requirements
 
-- Docker Desktop con Docker Compose v2
+- Docker Desktop with Docker Compose v2
 - Git
 
-## Cómo levantarlo
+## How to run it
 
-1. Clona el repositorio y entra a la carpeta:
+1. Clone the repository and go to the folder:
 
    ```bash
    git clone https://github.com/sammmcm/Pipeline-de-E-Commerce.git
    cd Pipeline-de-E-Commerce
    ```
 
-2. Crea tu archivo de configuración a partir de la plantilla .env.example y edítalo
-   poniendo tus propios valores (usuario, contraseña y nombre de la base):
+2. Create your configuration file from the template `.env.example` and edit it by setting
+   your own values (user, password and database name):
 
    ```bash
    cp .env.example .env
    ```
 
-3. Levanta la base de datos:
+3. Start the database:
 
    ```bash
    docker compose up -d
    ```
 
-4. Verifica que esté lista (en la columna `STATUS` debe aparecer `healthy`):
+4. Verify it's ready (the `STATUS` column should show `healthy`):
 
    ```bash
    docker compose ps
    ```
 
-5. (Opcional) Conéctate a la base:
+5. (Optional) Connect to the database:
 
    ```bash
    docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>
    ```
 
-Desde tu máquina, la base queda disponible en `localhost:5433`.
+From your machine the database is available on `localhost:5433`.
 
-## Detener y reiniciar
+## Stop and restart
 
 ```bash
-docker compose down       # detiene los contenedores y conserva los datos
-docker compose down -v    # detiene y BORRA los volúmenes/datos
+docker compose down       # stops the containers and keeps the data
+docker compose down -v    # stops and DELETES the volumes/data
 ```
 
-## Solución de problemas
+## Troubleshooting
 
-- **`ports are not available`:** el puerto 5433 de tu máquina está ocupado, se soluciona cambiando el número después de `127.0.0.1:` en `docker-compose.yml`.
-- **Cambié las credenciales y no surten efecto:** Postgres solo lee esas variables cuando el volumen está vacío, borra el volumen con `docker compose down -v` para reiniciar desde cero.
+- **`ports are not available`:** the port 5433 of your machine is already in use, it is
+fixed by changing the number after `127.0.0.1:` in the file `docker-compose.yml`.
+- **I changed the credentials and it doesn't work:** Postgres only reads those variables
+when the volume is empty, just delete the volume with `docker compose down -v` to start
+from scratch.
