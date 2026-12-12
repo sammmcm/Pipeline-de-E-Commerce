@@ -43,11 +43,11 @@ Path and name of the CSVs: `data/raw/sales/sales_YYYY-MM-DD.csv`
 | shipping_city  | varchar | shipping city of the sale          |
 | shipping_state | varchar | shipping state of the sale         |
 
-Each row represents one product within a sale. Composite primary key: (sale_id,
-product_id).
+Each row represents one product within a sale. Composite primary key: `(sale_id,
+product_id)`.
 
 ## Rules
-- The `sale_id` is calculated as sale_id = date (YYYYMMDD) x 10,000 + n (day's counter),
+- The `sale_id` is calculated as `sale_id = date (YYYYMMDD) x 10,000 + daily_counter`,
   and it fails if the counter exceeds 9,999.
 - `sale_date` matches the date in the filename.
 - Each `product_id` appears only once per `sale_id`.

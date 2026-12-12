@@ -38,5 +38,5 @@
   files.
 - **Discarded alternatives:** Random UUIDs (non-reproducible if a daily file is
   regenerated, and they're harder to read and to debug), consecutive global counter
-  between days (it would need to maintain a state file to remember on what number it ended
+  across days (it would need to maintain a state file to remember on what number it ended
   the day before).
