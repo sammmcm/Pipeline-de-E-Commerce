@@ -1,9 +1,9 @@
 # Data Contract
-The total data available is from one year (365 days), in other words a year of sales.
-Daily volume is expected to be between 1,200 and 2,000 sales per day (peaks of up to
-6,000) with 1 to 4 products per sale, that gives between 1,200 and 8,000 rows of sales per
-day (in a peak it would reach up to 24,000 rows), also 80-110 customers and 30-45 new or
-modified products per day.
+The total dataset covers one year (365 days) of sales, starting with 5,000 customers and
+500 products. Daily volume is expected to be between 1,200 and 2,000 sales per day (peaks
+of up to 6,000) with 1 to 4 products per sale, that gives between 1,200 and 8,000 rows of
+sales per day (in a peak it would reach up to 24,000 rows). Each day also includes 50-70
+new and 30-40 modified customers, plus 5-10 new and 25-35 modified products.
 
 ## Customers
 Path and name of the CSVs: `data/raw/customers/customers_YYYY-MM-DD.csv`

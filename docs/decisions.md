@@ -29,14 +29,25 @@
 - **Why:** The product price can change, and historical sales must store the data from
   that moment, not the current one.
 - **Discarded alternatives:** Querying directly from `dim_product` (it would overwrite the
-  historical sale every time the product price changes), implementing SCD Type 2 (it solves
-  it but it adds unnecessary complexity to the query).
+  historical sale every time the product price changes), implementing SCD Type 2 (it
+  solves it but it adds unnecessary complexity to the query).
 
 ## Generate `sale_id`
-- **Decision:** Generate `sale_id` as `sale_id = date (YYYYMMDD) x 10,000 + daily_counter`.
+- **Decision:** Generate `sale_id` as `sale_id = date (YYYYMMDD) x 10,000 +
+  daily_counter`.
 - **Why:** Each ID is unique across days, reproducible and it doesn't depend on state
   files.
 - **Discarded alternatives:** Random UUIDs (non-reproducible if a daily file is
-  regenerated, and they're harder to read and to debug), consecutive global counter
-  across days (it would need to maintain a state file to remember on what number it ended
-  the day before).
+  regenerated, and they're harder to read and to debug), consecutive global counter across
+  days (it would need to maintain a state file to remember on what number it ended the day
+  before).
+
+## Deterministic entity IDs without state files
+- **Decision:** Generate seeds per entity, ID and date (for modifications) using
+  `hashlib.sha256` and calculate the `new_ids` of each day by summing in a deterministic
+  way the number of new records from previous days.
+- **Why:** It allows regenerating any given day in a reproducible way and without
+  collisions between `customer_id` and `product_id`.
+- **Discarded alternatives:** Saving a state file with the last generated ID (it breaks
+  the independence between daily executions), using Python's `hash()` function (it changes
+  between executions).
