@@ -15,6 +15,14 @@
 - **Discarded alternatives:** Maximum of more than 4 products (even though it is possible,
   it's something that rarely happens).
 
+## Weighted distribution for products and quantities
+- **Decision:** Use weighted selection for the number of products per sale (1-4 with
+  weights 65/22/9/4) and for quantity per product (1-4 with weights 80/15/4/1).
+- **Why:** In an electronics store, most sales consist of 1-2 products and one unit,
+  so applying weights to product and quantity selection produces a realistic result.
+- **Discarded alternatives:** Random selection without weights (it would generate a lot
+  of sales with plenty of expensive products and unrealistic tickets).
+
 ## Shipping address in `sales`
 - **Decision:** Copy the shipping address of the customer in the `sales` table at the
   moment of the purchase.
@@ -51,3 +59,13 @@
 - **Discarded alternatives:** Saving a state file with the last generated ID (it breaks
   the independence between daily executions), using Python's `hash()` function (it changes
   between executions).
+
+## Peak season sales spikes
+- **Decision:** Apply realistic sales spikes (3,200 to 6,000 sales per day) in the data
+  using peak season dates in Mexico as a reference (like Three Kings' Day, Mother's Day,
+  Hot Sale, Buen Fin, etc.), and keeping from 1,200 to 2,000 sales on normal days.
+- **Why:** It generates realistic and predictable annual seasonality for the monthly
+  aggregated table by region.
+- **Discarded alternatives:** Assigning a low random probability per day (generates scattered spikes
+  without a clear seasonal pattern), spike dates of a single day (a peak season can last
+  days, not only one).
