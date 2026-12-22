@@ -13,6 +13,19 @@ NEW_PRODUCTS_RANGE = (5, 10)
 MODIFIED_CUSTOMERS_RANGE = (30, 40)
 MODIFIED_PRODUCTS_RANGE = (25, 35)
 
+PEAK_DATE_RANGE = (
+    (1, 2, 5),  # Three Kings' Day
+    (5, 7, 10),  # Mother's Day
+    (5, 25, 31),  # Hot Sale
+    (6, 15, 19),  # Father's Day
+    (8, 10, 15),  # Back to School
+    (11, 15, 18),  # Buen Fin
+    (11, 27, 30),  # Black Friday
+    (12, 18, 24),  # Christmas
+)
+NORMAL_SALES_RANGE = (1200, 2000)
+PEAK_SALES_RANGE = (3200, 6000)
+
 PRODUCT_CATALOG = {
     "TV": {
         "brands": (
@@ -258,9 +271,70 @@ def build_product(
     }
 
 
+def _is_peak_date(target_date: date) -> bool:
+    return any(
+        target_date.month == month and start_day <= target_date.day <= end_day
+        for month, start_day, end_day in PEAK_DATE_RANGE
+    )
+
+
+def build_daily_sales(
+    base_seed: int,
+    sale_date: date,
+    customers_by_id: dict[int, dict[str, Any]],
+    products_by_id: dict[int, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    rng = random.Random(derive_seed(base_seed, "sales", sale_date.isoformat()))
+
+    if _is_peak_date(sale_date):
+        num_sales = rng.randint(PEAK_SALES_RANGE[0], PEAK_SALES_RANGE[1])
+    else:
+        num_sales = rng.randint(NORMAL_SALES_RANGE[0], NORMAL_SALES_RANGE[1])
+
+    if num_sales > 9_999:
+        raise ValueError(f"Daily sales count {num_sales} exceeds max 9999")
+    if not customers_by_id or not products_by_id:
+        raise ValueError("Customers IDs and Products IDs must not be empty")
+
+    customer_ids = list(customers_by_id.keys())
+    product_ids = list(products_by_id.keys())
+    date_prefix = int(sale_date.strftime("%Y%m%d")) * 10_000
+
+    rows = []
+    for counter in range(1, num_sales + 1):
+        sale_id = date_prefix + counter
+        customer = customers_by_id[rng.choice(customer_ids)]
+
+        num_products = rng.choices([1, 2, 3, 4], weights=[65, 22, 9, 4], k=1)[0]
+        num_products = min(num_products, len(product_ids))
+        chosen_products_ids = rng.sample(product_ids, k=num_products)
+
+        for product_id in chosen_products_ids:
+            product = products_by_id[product_id]
+            quantity = rng.choices([1, 2, 3, 4], weights=[80, 15, 4, 1], k=1)[0]
+            rows.append(
+                {
+                    "sale_id": sale_id,
+                    "customer_id": customer["customer_id"],
+                    "product_id": product_id,
+                    "sale_date": sale_date.isoformat(),
+                    "unit_price": product["price"],
+                    "quantity": quantity,
+                    "shipping_city": customer["city"],
+                    "shipping_state": customer["state"],
+                }
+            )
+
+    return rows
+
+
 if __name__ == "__main__":
-    print(build_customer(42, 17))
-    print(build_customer(42, 17, date(2026, 12, 18)))
-    print()
-    print(build_product(42, 17))
-    print(build_product(42, 17, date(2026, 12, 18)))
+    customers = {}
+    products = {}
+    for entity_id in range(1, 11):
+        customers[entity_id] = build_customer(42, entity_id)
+        products[entity_id] = build_product(42, entity_id)
+        
+    sales = build_daily_sales(42, date(2026, 12, 19), customers, products)
+    for sale in sales[:10]:
+        print(sale)
