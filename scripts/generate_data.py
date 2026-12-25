@@ -3,6 +3,8 @@ from decimal import Decimal
 import hashlib
 import random
 from typing import Any
+from pathlib import Path
+import csv
 
 from faker import Faker
 
@@ -25,6 +27,27 @@ PEAK_DATE_RANGE = (
 )
 NORMAL_SALES_RANGE = (1200, 2000)
 PEAK_SALES_RANGE = (3200, 6000)
+
+CUSTOMERS_COLUMNS = (
+    "customer_id",
+    "name",
+    "email",
+    "phone_number",
+    "birth_date",
+    "city",
+    "state",
+)
+PRODUCTS_COLUMNS = ("product_id", "name", "price", "description", "stock")
+SALES_COLUMNS = (
+    "sale_id",
+    "customer_id",
+    "product_id",
+    "sale_date",
+    "unit_price",
+    "quantity",
+    "shipping_city",
+    "shipping_state",
+)
 
 PRODUCT_CATALOG = {
     "TV": {
@@ -328,13 +351,38 @@ def build_daily_sales(
     return rows
 
 
+def write_csv_atomic(
+    target_path: Path, fieldnames: tuple[str, ...], rows: list[dict[str, Any]]
+) -> None:
+    if not rows:
+        raise ValueError("rows must not be empty")
+
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = target_path.with_suffix(f"{target_path.suffix}.tmp")
+
+    try:
+        with temp_path.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+        temp_path.replace(target_path)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
 if __name__ == "__main__":
     customers = {}
     products = {}
     for entity_id in range(1, 11):
         customers[entity_id] = build_customer(42, entity_id)
         products[entity_id] = build_product(42, entity_id)
-        
-    sales = build_daily_sales(42, date(2026, 12, 19), customers, products)
-    for sale in sales[:10]:
-        print(sale)
+
+    sales_rows = build_daily_sales(42, date(2026, 12, 19), customers, products)
+    """ for sale in sales_rows[:10]:
+        print(sale) """
+
+    path = Path(
+        "/home/samicande/projects/Proyecto1/data/raw/sales/sales_2026-12-19.csv"
+    )
+    write_csv_atomic(path, SALES_COLUMNS, sales_rows)
