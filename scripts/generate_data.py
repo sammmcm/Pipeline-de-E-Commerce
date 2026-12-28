@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 import hashlib
 import random
@@ -7,6 +7,8 @@ from pathlib import Path
 import csv
 
 from faker import Faker
+
+BASE_SEED = 42
 
 INITIAL_CUSTOMERS = 5000
 INITIAL_PRODUCTS = 500
@@ -48,6 +50,8 @@ SALES_COLUMNS = (
     "shipping_city",
     "shipping_state",
 )
+
+START_DATE = date(2026, 4, 20)
 
 PRODUCT_CATALOG = {
     "TV": {
@@ -371,18 +375,73 @@ def write_csv_atomic(
         raise
 
 
+def write_daily_batch(target_date: date | None = None) -> None:
+    if target_date is None:
+        target_date = date.today()
+
+    day_index = (target_date - START_DATE).days
+
+    PROJECT_ROOT = Path(__file__).resolve().parent.parent
+    base_path = PROJECT_ROOT / "data" / "raw"
+    customers_path = base_path / "customers" / f"customers_{target_date}.csv"
+    products_path = base_path / "products" / f"products_{target_date}.csv"
+    sales_path = base_path / "sales" / f"sales_{target_date}.csv"
+
+    customers_by_id, daily_customers = {}, []
+    products_by_id, daily_products = {}, []
+
+    config = {
+        "customers": {
+            "entity": "customer",
+            "initial": INITIAL_CUSTOMERS,
+            "new_range": NEW_CUSTOMERS_RANGE,
+            "mod_range": MODIFIED_CUSTOMERS_RANGE,
+            "builder": build_customer,
+            "by_id": customers_by_id,
+            "daily": daily_customers,
+        },
+        "products": {
+            "entity": "product",
+            "initial": INITIAL_PRODUCTS,
+            "new_range": NEW_PRODUCTS_RANGE,
+            "mod_range": MODIFIED_PRODUCTS_RANGE,
+            "builder": build_product,
+            "by_id": products_by_id,
+            "daily": daily_products,
+        },
+    }
+
+    for cfg in config.values():
+        for day in range(0, day_index + 1):
+            new_ids, mod_ids = get_daily_ids(
+                BASE_SEED,
+                cfg["entity"],
+                day,
+                cfg["initial"],
+                cfg["new_range"],
+                cfg["mod_range"],
+            )
+
+            for new_id in new_ids:
+                item = cfg["builder"](BASE_SEED, new_id)
+                cfg["by_id"][new_id] = item
+                if day == day_index:
+                    cfg["daily"].append(item)
+
+            for mod_cid in mod_ids:
+                item = cfg["builder"](
+                    BASE_SEED, mod_cid, START_DATE + timedelta(days=day)
+                )
+                cfg["by_id"][mod_cid] = item
+                if day == day_index:
+                    cfg["daily"].append(item)
+    
+    daily_sales = build_daily_sales(BASE_SEED, target_date, customers_by_id, products_by_id)
+
+    write_csv_atomic(customers_path, CUSTOMERS_COLUMNS, daily_customers)
+    write_csv_atomic(products_path, PRODUCTS_COLUMNS, daily_products)
+    write_csv_atomic(sales_path, SALES_COLUMNS, daily_sales)
+
+
 if __name__ == "__main__":
-    customers = {}
-    products = {}
-    for entity_id in range(1, 11):
-        customers[entity_id] = build_customer(42, entity_id)
-        products[entity_id] = build_product(42, entity_id)
-
-    sales_rows = build_daily_sales(42, date(2026, 12, 19), customers, products)
-    """ for sale in sales_rows[:10]:
-        print(sale) """
-
-    path = Path(
-        "/home/samicande/projects/Proyecto1/data/raw/sales/sales_2026-12-19.csv"
-    )
-    write_csv_atomic(path, SALES_COLUMNS, sales_rows)
+    write_daily_batch()
