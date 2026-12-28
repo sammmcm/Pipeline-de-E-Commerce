@@ -186,26 +186,26 @@ PRODUCT_CATALOG = {
 }
 
 
-def derive_seed(base_seed: int, *parts: object) -> int:
+def derive_seed(base_seed: int = BASE_SEED, *parts: object) -> int:
     key = ":".join([str(base_seed), *(str(p) for p in parts)])
     digest = hashlib.sha256(key.encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big")
 
 
 def _daily_new_count(
-    base_seed: int, entity: str, day_index: int, new_range: tuple[int, int]
+    entity: str, day_index: int, new_range: tuple[int, int], base_seed: int = BASE_SEED
 ) -> int:
     rng = random.Random(derive_seed(base_seed, entity, "new_count", day_index))
     return rng.randint(new_range[0], new_range[1])
 
 
 def get_daily_ids(
-    base_seed: int,
     entity: str,
     day_index: int,
     initial_count: int,
     new_range: tuple[int, int],
     modified_range: tuple[int, int],
+    base_seed: int = BASE_SEED,
 ) -> tuple[list[int], list[int]]:
     if day_index < 0:
         raise ValueError("day_index must be >= 0")
@@ -215,9 +215,9 @@ def get_daily_ids(
 
     existing_count = initial_count
     for prev_day in range(1, day_index):
-        existing_count += _daily_new_count(base_seed, entity, prev_day, new_range)
+        existing_count += _daily_new_count(entity, prev_day, new_range, base_seed)
 
-    today_new = _daily_new_count(base_seed, entity, day_index, new_range)
+    today_new = _daily_new_count(entity, day_index, new_range, base_seed)
     new_ids = list(range(existing_count + 1, existing_count + today_new + 1))
 
     rng_mod = random.Random(derive_seed(base_seed, entity, "modified", day_index))
@@ -229,64 +229,63 @@ def get_daily_ids(
 
 
 def build_customer(
-    base_seed: int, customer_id: int, as_of_date: date | None = None
+    fake: Faker,
+    customer_id: int,
+    base_seed: int = BASE_SEED,
+    as_of_date: date | None = None,
 ) -> dict[str, Any]:
     if customer_id <= 0:
         raise ValueError("customer_id must be a positive integer")
 
-    base_fake = Faker("es_MX")
-    base_fake.seed_instance(derive_seed(base_seed, "customer", customer_id))
-    name = base_fake.name()
-    birth_date = base_fake.date_of_birth(minimum_age=18, maximum_age=100).isoformat()
+    fake.seed_instance(derive_seed(base_seed, "customer", customer_id))
+    name = fake.name()
+    birth_date = fake.date_of_birth(minimum_age=18, maximum_age=100).isoformat()
 
-    if as_of_date is None:
-        state_fake = base_fake
-    else:
-        state_fake = Faker("es_MX")
-        state_fake.seed_instance(
+    if as_of_date is not None:
+        fake.seed_instance(
             derive_seed(base_seed, "customer", customer_id, as_of_date.isoformat())
         )
 
     return {
         "customer_id": customer_id,
         "name": name,
-        "email": state_fake.email(),
-        "phone_number": state_fake.phone_number(),
+        "email": fake.email(),
+        "phone_number": fake.phone_number(),
         "birth_date": birth_date,
-        "city": state_fake.city(),
-        "state": state_fake.state(),
+        "city": fake.city(),
+        "state": fake.state(),
     }
 
 
 def build_product(
-    base_seed: int, product_id: int, as_of_date: date | None = None
+    fake: Faker,
+    product_id: int,
+    base_seed: int = BASE_SEED,
+    as_of_date: date | None = None,
 ) -> dict[str, Any]:
     if product_id <= 0:
         raise ValueError("product_id must be a positive integer")
 
-    base_fake = Faker("es_MX")
-    base_fake.seed_instance(derive_seed(base_seed, "product", product_id))
-    category = base_fake.random_element(tuple(PRODUCT_CATALOG.keys()))
+    fake.seed_instance(derive_seed(base_seed, "product", product_id))
+    category = fake.random_element(tuple(PRODUCT_CATALOG.keys()))
 
-    base_price_cents = base_fake.random_int(
+    base_price_cents = fake.random_int(
         min=PRODUCT_CATALOG[category]["min_price"] * 100,
         max=PRODUCT_CATALOG[category]["max_price"] * 100,
     )
     base_price = Decimal(base_price_cents) / Decimal(100)
 
-    brand = base_fake.random_element(PRODUCT_CATALOG[category]["brands"])
-    model = base_fake.bothify("?##").upper()
-    description = f"{brand} {category} - {base_fake.sentence(nb_words=10)}"
+    brand = fake.random_element(PRODUCT_CATALOG[category]["brands"])
+    model = fake.bothify("?##").upper()
+    description = f"{brand} {category} - {fake.sentence(nb_words=10)}"
 
     if as_of_date is None:
-        state_fake = base_fake
         price = base_price
     else:
-        state_fake = Faker("es_MX")
-        state_fake.seed_instance(
+        fake.seed_instance(
             derive_seed(base_seed, "product", product_id, as_of_date.isoformat())
         )
-        pct = state_fake.random_int(min=-30, max=30)
+        pct = fake.random_int(min=-30, max=30)
         price = base_price * (Decimal(1) + Decimal(pct) / Decimal(100))
 
     return {
@@ -294,7 +293,7 @@ def build_product(
         "name": f"{brand} {category} {model}",
         "price": price.quantize(Decimal("0.01")),
         "description": description,
-        "stock": state_fake.random_int(min=0, max=100),
+        "stock": fake.random_int(min=0, max=100),
     }
 
 
@@ -306,10 +305,10 @@ def _is_peak_date(target_date: date) -> bool:
 
 
 def build_daily_sales(
-    base_seed: int,
     sale_date: date,
     customers_by_id: dict[int, dict[str, Any]],
     products_by_id: dict[int, dict[str, Any]],
+    base_seed: int = BASE_SEED,
 ) -> list[dict[str, Any]]:
     rng = random.Random(derive_seed(base_seed, "sales", sale_date.isoformat()))
 
@@ -375,17 +374,25 @@ def write_csv_atomic(
         raise
 
 
-def write_daily_batch(target_date: date | None = None) -> None:
-    if target_date is None:
-        target_date = date.today()
+def write_batch(
+    start_date: date,
+    end_date: date | None = None,
+    base_seed: int = BASE_SEED,
+    output_dir: Path | None = None,
+) -> None:
+    if start_date < START_DATE:
+        raise ValueError("start_date must be after April 20th 2026")
+    if end_date is None:
+        end_date = start_date
+    if end_date < start_date:
+        raise ValueError("end_date must be after start_date")
 
-    day_index = (target_date - START_DATE).days
+    start_index = (start_date - START_DATE).days
+    end_index = (end_date - START_DATE).days
 
-    PROJECT_ROOT = Path(__file__).resolve().parent.parent
-    base_path = PROJECT_ROOT / "data" / "raw"
-    customers_path = base_path / "customers" / f"customers_{target_date}.csv"
-    products_path = base_path / "products" / f"products_{target_date}.csv"
-    sales_path = base_path / "sales" / f"sales_{target_date}.csv"
+    if output_dir is None:
+        project_root = Path(__file__).resolve().parent.parent
+        output_dir = project_root / "data" / "raw"
 
     customers_by_id, daily_customers = {}, []
     products_by_id, daily_products = {}, []
@@ -411,37 +418,50 @@ def write_daily_batch(target_date: date | None = None) -> None:
         },
     }
 
-    for cfg in config.values():
-        for day in range(0, day_index + 1):
+    fake = Faker("es_MX")
+    for day in range(0, end_index + 1):
+        current_date = START_DATE + timedelta(days=day)
+        for cfg in config.values():
+
             new_ids, mod_ids = get_daily_ids(
-                BASE_SEED,
                 cfg["entity"],
                 day,
                 cfg["initial"],
                 cfg["new_range"],
                 cfg["mod_range"],
+                base_seed,
             )
 
             for new_id in new_ids:
-                item = cfg["builder"](BASE_SEED, new_id)
+                item = cfg["builder"](fake, new_id, base_seed)
                 cfg["by_id"][new_id] = item
-                if day == day_index:
+                if day >= start_index:
                     cfg["daily"].append(item)
 
             for mod_cid in mod_ids:
                 item = cfg["builder"](
-                    BASE_SEED, mod_cid, START_DATE + timedelta(days=day)
+                    fake, mod_cid, base_seed, current_date
                 )
                 cfg["by_id"][mod_cid] = item
-                if day == day_index:
+                if day >= start_index:
                     cfg["daily"].append(item)
-    
-    daily_sales = build_daily_sales(BASE_SEED, target_date, customers_by_id, products_by_id)
 
-    write_csv_atomic(customers_path, CUSTOMERS_COLUMNS, daily_customers)
-    write_csv_atomic(products_path, PRODUCTS_COLUMNS, daily_products)
-    write_csv_atomic(sales_path, SALES_COLUMNS, daily_sales)
+        if day >= start_index:
+            customers_path = output_dir / "customers" / f"customers_{current_date}.csv"
+            products_path = output_dir / "products" / f"products_{current_date}.csv"
+            sales_path = output_dir / "sales" / f"sales_{current_date}.csv"
+
+            daily_sales = build_daily_sales(
+                current_date, customers_by_id, products_by_id, base_seed
+            )
+
+            write_csv_atomic(customers_path, CUSTOMERS_COLUMNS, daily_customers)
+            write_csv_atomic(products_path, PRODUCTS_COLUMNS, daily_products)
+            write_csv_atomic(sales_path, SALES_COLUMNS, daily_sales)
+
+        daily_customers.clear()
+        daily_products.clear()
 
 
 if __name__ == "__main__":
-    write_daily_batch()
+    write_batch(date.today())
