@@ -47,7 +47,13 @@ Each row represents one product within a sale. Composite primary key: `(sale_id,
 product_id)`.
 
 ## Rules
-- The `sale_id` is calculated as `sale_id = date (YYYYMMDD) x 10,000 + daily_counter`,
-  and it fails if the counter exceeds 9,999.
+- The `sale_id` is calculated as `sale_id = date (YYYYMMDD) x 10,000 + daily_counter`, and
+  it fails if the counter exceeds 9,999.
 - `sale_date` matches the date in the filename.
 - Each `product_id` appears only once per `sale_id`.
+- The start day of the historical data is 2026-04-20 (April 20, 2026). It's the only day
+  that includes the base catalog (5,000 customers and 500 products), while every day after
+  that contains only new and modified records.
+- `price` and `unit_price` have exactly 2 decimal places (`Decimal` type) and `unit_price`
+  is the price of the product at the time of purchase.
+- Data generation is deterministic from a base seed (42 by default).
