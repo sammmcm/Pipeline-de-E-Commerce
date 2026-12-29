@@ -1,12 +1,16 @@
+import argparse
+import csv
+import hashlib
+import logging
+import random
 from datetime import date, timedelta
 from decimal import Decimal
-import hashlib
-import random
-from typing import Any
 from pathlib import Path
-import csv
+from typing import Any
 
 from faker import Faker
+
+logger = logging.getLogger(__name__)
 
 BASE_SEED = 42
 
@@ -419,10 +423,9 @@ def write_batch(
     }
 
     fake = Faker("es_MX")
-    for day in range(0, end_index + 1):
+    for day in range(end_index + 1):
         current_date = START_DATE + timedelta(days=day)
         for cfg in config.values():
-
             new_ids, mod_ids = get_daily_ids(
                 cfg["entity"],
                 day,
@@ -439,9 +442,7 @@ def write_batch(
                     cfg["daily"].append(item)
 
             for mod_cid in mod_ids:
-                item = cfg["builder"](
-                    fake, mod_cid, base_seed, current_date
-                )
+                item = cfg["builder"](fake, mod_cid, base_seed, current_date)
                 cfg["by_id"][mod_cid] = item
                 if day >= start_index:
                     cfg["daily"].append(item)
@@ -463,5 +464,71 @@ def write_batch(
         daily_products.clear()
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate synthetic daily CSV files for customers, products and sales (for a single day or date range)."
+    )
+
+    parser.add_argument(
+        "--date", type=date.fromisoformat, help="single date to generate (YYYY-MM-DD)"
+    )
+    parser.add_argument(
+        "--start-date",
+        type=date.fromisoformat,
+        help="start date of the range (YYYY-MM-DD)",
+    )
+    parser.add_argument(
+        "--end-date", type=date.fromisoformat, help="end date of the range (YYYY-MM-DD)"
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=BASE_SEED,
+        help="base seed for reproducible generation (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="base directory for output CSVs (default: data/raw at project root)",
+    )
+
+    args = parser.parse_args()
+    if not args.date and not args.start_date and not args.end_date:
+        parser.error("--date or --start-date/--end-date must be provided")
+    if args.date and (args.start_date or args.end_date):
+        parser.error("Use --date or --start-date/--end-date, not both of them")
+    if bool(args.start_date) != bool(args.end_date):
+        parser.error("--start-date and --end-date must be provided together")
+
+    return args
+
+
+def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s"
+    )
+    args = parse_args()
+
+    output_label = args.output_dir or "data/raw"
+
+    if args.date:
+        logger.info("Generating batch for %s in %s", args.date, output_label)
+        write_batch(args.date, base_seed=args.seed, output_dir=args.output_dir)
+    else:
+        logger.info(
+            "Generating batch for %s to %s in %s",
+            args.start_date,
+            args.end_date,
+            output_label,
+        )
+        write_batch(
+            args.start_date,
+            args.end_date,
+            base_seed=args.seed,
+            output_dir=args.output_dir,
+        )
+
+
 if __name__ == "__main__":
-    write_batch(date.today())
+    main()
