@@ -18,10 +18,10 @@
 ## Weighted distribution for products and quantities
 - **Decision:** Use weighted selection for the number of products per sale (1-4 with
   weights 65/22/9/4) and for quantity per product (1-4 with weights 80/15/4/1).
-- **Why:** In an electronics store, most sales consist of 1-2 products and one unit,
-  so applying weights to product and quantity selection produces a realistic result.
-- **Discarded alternatives:** Random selection without weights (it would generate a lot
-  of sales with plenty of expensive products and unrealistic tickets).
+- **Why:** In an electronics store, most sales consist of 1-2 products and one unit, so
+  applying weights to product and quantity selection produces a realistic result.
+- **Discarded alternatives:** Random selection without weights (it would generate a lot of
+  sales with plenty of expensive products and unrealistic tickets).
 
 ## Shipping address in `sales`
 - **Decision:** Copy the shipping address of the customer in the `sales` table at the
@@ -66,6 +66,37 @@
   Hot Sale, Buen Fin, etc.), and keeping from 1,200 to 2,000 sales on normal days.
 - **Why:** It generates realistic and predictable annual seasonality for the monthly
   aggregated table by region.
-- **Discarded alternatives:** Assigning a low random probability per day (generates scattered spikes
-  without a clear seasonal pattern), spike dates of a single day (a peak season can last
-  days, not only one).
+- **Discarded alternatives:** Assigning a low random probability per day (generates
+  scattered spikes without a clear seasonal pattern), spike dates of a single day (a peak
+  season can last days, not only one).
+
+# Dimensional Modeling
+
+## `fact_sales` grain and design
+- **Decision:** Define `fact_sales` with grain of 1 row per product in a sale, using
+  `(sale_id, product_id)` as composite primary key, without saving `total_amount` and
+  `sale_date` (which is replaced by `date_key`).
+- **Why:** It allows calculating totals dynamically without inconsistencies or redundancy
+  and leaves date attributes to `dim_date`.
+- **Discarded alternatives:** Grain by full ticket (the detail of the product can be
+  lost), saving `total_amount` in the table (is redundant and can cause inconsistencies),
+  creating a `dim_sale` table (unnecesary because `sale_id` has no attributes of its own).
+
+## SCD Type 1 in `dim_customer` and `dim_product`
+- **Decision:** Make `dim_customer` and `dim_product` as SCD Type 1 dimensions
+  (overwriting modified records/fields) with an audit column `updated_at`.
+- **Why:** The important historical data for the analysis (`unit_price`, `shipping_city`,
+  `shipping_state`) is already stored in `fact_sales` at the moment of the purchase, so
+  there's no need to save the previous data.
+- **Discarded alternatives:** SCD Type 2 (adds complexity in JOINs and in upserts/data
+  loading without adding extra value for the current scope).
+
+## `dim_date` with `date_key` and `full_date` 
+- **Decision:** Create a calendar dimension `dim_date` with `date_key` (INT type with
+  YYYYMMDD format) as primary key and `full_date` (DATE type) in addition to the calendary
+  attributes (`year`, `quarter`, `month`, `month_name`, `day`, `day_of_week`, `day_name`,
+  `is_weekend`, `year_month`).
+- **Why:** `date_key` keeps the JOINs compact and quick, while `full_date` allows range
+  filters, dates arithmetic and more.
+- **Discarded alternatives:** Using only `date_key` (forces casting it to DATE every time
+  you work with dates).
